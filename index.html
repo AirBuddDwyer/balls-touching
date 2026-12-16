@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>It's Not Gay Unless Balls Are Touching</title>
-<meta name="description" content="Six holes of precision pool. Get as close as possible without touching.">
+<meta name="description" content="Get close without touching.">
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--background);color:var(--ink);font:600 clamp(12px,1.8vmin,18px)/1.35 "Liberation Sans",Arial,sans-serif;user-select:none;touch-action:none}
@@ -549,7 +549,7 @@ function resized(){
   camera.top=mid/scale;camera.bottom=(mid-innerHeight)/scale;
   camera.updateProjectionMatrix();
   if(phase){
-    if(phase==='aim')object.rotation.set(-Math.PI/2,0,portrait?Math.PI/2:0);
+    if(phase==='aim')object.rotation.set(-Math.PI/2,0,portrait?-Math.PI/2:0);
     hud();
   }
 }
@@ -593,7 +593,7 @@ function checkpoint(){
 function place(){
   const [,a,b,p]=holes[card.length];
   white=ball(a);red=ball(b);posts=p;
-  cue.rotation.set(-Math.PI/2,0,0);object.rotation.set(-Math.PI/2,0,portrait?Math.PI/2:0);
+  cue.rotation.set(-Math.PI/2,0,0);object.rotation.set(-Math.PI/2,0,portrait?-Math.PI/2:0);
   pegs.forEach((g,i)=>{
     g.visible=i<p.length;
     if(g.visible){const [x,z,r]=p[i];g.position.set(x,0,z);g.scale.set(r,1,r)}
