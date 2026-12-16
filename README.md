@@ -8,7 +8,7 @@ You get three tries per hole. Keep a result early or take another shot. Your sma
 
 ## Play
 
-Drag anywhere toward your shot, then release. Drag farther for more power. The dots show direction and rebounds. You have to judge the stopping distance.
+Drag anywhere toward your shot, then release. Drag farther for more power. Watch the percentage by the cue or adjust the power slider. The dotted path follows rebounds to the predicted stop ring. A red X marks a shot that would touch the numbered ball.
 
 | Key | Action |
 | --- | --- |

@@ -43,9 +43,18 @@ footer{top:var(--bottom);padding-top:1em}
 #hint{top:calc(var(--bottom) + 5.2em);justify-content:center;color:var(--fade);font-size:.97em;text-align:center}
 #status{flex:1}
 #message{font-size:1.4em;letter-spacing:-.035em}
-#powerBox{display:flex;gap:.75em;align-items:center}
-#power{accent-color:var(--gold);width:clamp(9em,20vw,22em);cursor:pointer}
-#powerText{width:4.2em}
+#powerBox{display:flex;gap:.8em;align-items:center;width:49%;margin-right:1em}
+#powerBox label{font:bold .86em monospace;letter-spacing:.12em}
+#power{appearance:none;flex:1;min-width:0;height:2.6em;cursor:pointer;margin:0;background:linear-gradient(to right,var(--gold) var(--fill),color-mix(in srgb,var(--ink) 20%,transparent) var(--fill)) center/100% .86em no-repeat;clip-path:inset(0 -3px round .4em)}
+#power::-webkit-slider-thumb{appearance:none;width:1.2em;height:1.8em;border-radius:.38em;background:var(--ink);border:2px solid var(--shade)}
+#power::-moz-range-thumb{width:1em;height:1.55em;border-radius:.38em;background:var(--ink);border:2px solid var(--shade)}
+#powerText{width:4.1em;text-align:right;color:var(--gold);font-size:1.45em;letter-spacing:-.04em}
+#preview{position:absolute;inset:0;pointer-events:none;color:var(--yellow)}
+#preview svg{width:100%;height:100%;display:block}
+#preview.contact{color:var(--red)}
+#preview:not(.contact) #cross{display:none}
+#strength{position:absolute;transform:translate(-50%,-50%);text-align:center;background:color-mix(in srgb,var(--shade) 92%,transparent);padding:.33em .6em .45em;border-radius:.5em;font-weight:900;font-size:1.12em;box-shadow:0 2px 6px #0003}
+#strength::after{content:"";display:block;width:4.1em;height:.33em;margin-top:.18em;border-radius:2em;background:linear-gradient(to right,var(--gold) var(--power),var(--muted) var(--power))}
 #action{min-width:7em}
 #results{display:flex;flex-wrap:wrap;justify-content:center;gap:1.3em;margin:2em auto}
 #over-best{color:var(--gold)}
@@ -59,7 +68,7 @@ footer{top:var(--bottom);padding-top:1em}
   #record{display:none}
   footer{flex-wrap:wrap}
   #status{flex:1 1 45%}
-  #powerBox{order:3;width:100%}
+  #powerBox{order:3;width:100%;margin:0}
   #power{flex:1}
   #hint{top:calc(var(--bottom) + 7.6em)}
   h1{font-size:min(10.2vw,9vh)}
@@ -79,6 +88,14 @@ footer{top:var(--bottom);padding-top:1em}
 </head>
 <body>
 <div id="hud">
+<div id="preview" aria-hidden="true">
+  <svg stroke="currentColor" fill="none" stroke-linecap="round">
+    <path id="route"/>
+    <circle id="stop" fill="currentColor" fill-opacity=".23" stroke-width="2"/>
+    <path id="cross" stroke-width="3"/>
+  </svg>
+  <div id="strength"></div>
+</div>
 <header>
   <div><small id="hole"></small><b id="name"></b></div>
   <div><small>Hole best</small><b id="low">—</b></div>
@@ -88,7 +105,7 @@ footer{top:var(--bottom);padding-top:1em}
 </header>
 <footer>
   <div id="status" aria-live="polite"><small id="tries"></small><b id="message"></b></div>
-  <div id="powerBox"><input type="range" id="power" min="1" max="100" step=".1" aria-label="Shot power"><b id="powerText"></b></div>
+  <div id="powerBox"><label for="power">POWER</label><input type="range" id="power" min="1" max="100" step=".1" aria-label="Shot power"><b id="powerText"></b></div>
   <button id="retry" class="secondary">Retry</button>
   <button id="action" class="primary">Shoot</button>
 </footer>
@@ -121,7 +138,7 @@ footer{top:var(--bottom);padding-top:1em}
 <div id="help" class="screen"><div>
   <h2>HOW TO PLAY</h2>
   <p>Drag anywhere in the direction you want to shoot.<br>Drag farther for more power. Release to roll.</p>
-  <p class="dim">The dots show direction and banks. Judge the stopping point yourself.</p>
+  <p class="dim">The ring marks where you’ll stop. A red X means the balls will touch.</p>
   <table>
     <tr><td>← → / A D</td><td>Turn the cue</td></tr>
     <tr><td>↑ ↓ / W S</td><td>Adjust power</td></tr>
@@ -397,12 +414,26 @@ function advance(b,dt,posts,target,roll,impact) {
   }
   return 0;
 }
+function strike(b,angle,power){
+  const speed=power*.01*MAX_SPEED;
+  b.vx=speed*Math.cos(angle);b.vz=speed*Math.sin(angle);
+}
+// Run the same solver on copies. Each segment ends at a bank, contact or rest.
+function predict(white,red,posts,angle,power){
+  const cue={...white},target={...red},points=[];
+  let distance=0,contact=false;
+  strike(cue,angle,power);
+  advance(cue,MAX_SPEED/DRAG,posts,target,(_dx,_dz,d)=>{
+    distance+=d;points.push([cue.x,cue.z]);
+  },(_,hit)=>{contact=hit});
+  return {points,distance,contact};
+}
 const T=THREE, P=PALETTE, clamp=T.MathUtils.clamp;
 const mix=(a,b,t)=>new T.Color(a).lerp(new T.Color(b),t).getStyle();
 const cream=mix(P.yellow,'white',.68), gold=mix(P.yellow,'white',.22);
 const felt=mix(mix(P.green,P.cyan,.74),'black',.82), dark=mix(P.background,'black',.93);
 let cue,object,cueStick,board,portrait,scale,halo,flash,flashAge=1;
-const pegs=[],dots=[],axis=new T.Vector3();
+const pegs=[],axis=new T.Vector3();
 const W=19.6,H=9.6;
 function texture(width,height,paint) {
   const c=document.createElement('canvas'); c.width=width; c.height=height;
@@ -524,11 +555,6 @@ function build(){
     const piece=mesh(new T.CylinderGeometry(r1,r2,len,24),new T.MeshPhongMaterial({color:col}),cueStick);
     piece.rotation.z=-Math.PI/2;piece.position.x=-start-len/2;piece.castShadow=true;
   }
-  const dotGeo=new T.CircleGeometry(.044,16),dotMat=flat(cream);
-  for(let i=0;i<34;i++) {
-    const dot=mesh(dotGeo,dotMat);dot.rotation.x=-Math.PI/2;
-    dot.scale.setScalar(1-i*.019);dots.push(dot);
-  }
   controls();
 }
 function lacquerColor(){return mix(P.orange,dark,.87)}
@@ -553,21 +579,37 @@ function resized(){
     hud();
   }
 }
+let lastPreview;
 function guide(){
-  const a={x:white.x,z:white.z,vx:Math.cos(angle),vz:Math.sin(angle)};
-  let next=cast(a,a.vx,a.vz,posts,red),at=.51,done=false;
-  for(const dot of dots){
-    if(!done && at>=next.d){
-      if(next.hit) done=true;
-      else {
-        a.x+=next.d*a.vx;a.z+=next.d*a.vz;at-=next.d;
-        reflect(a,next.nx,next.nz,.82);
-        const norm=Math.hypot(a.vx,a.vz);a.vx/=norm;a.vz/=norm;
-        next=cast(a,a.vx,a.vz,posts,red);
-      }
-    }
-    dot.visible=!done;dot.position.set(a.x+at*a.vx,.016,a.z+at*a.vz);at+=.24;
-  }
+  if(lastPreview?.white===white && lastPreview.angle===angle && lastPreview.power===power)return;
+  lastPreview={white,angle,power};
+  const {points,distance,contact}=predict(white,red,posts,angle,power);
+  const project=(x,z)=>[innerWidth/2+scale*(portrait?z:x),scale*(camera.top+(portrait?-x:z))];
+  const [cx,cy]=project(white.x,white.z);
+  const path=points.map(([x,z])=>project(x,z));
+  const [x,y]=path.at(-1),radius=R*scale;
+  const route=$('route');
+  route.setAttribute('d','M'+[cx,cy]+' L'+path.join(' '));
+  route.setAttribute('stroke-width',Math.max(2.5,.082*scale));
+  route.setAttribute('stroke-dasharray','.01 '+Math.max(6,.23*scale));
+  route.setAttribute('stroke-dashoffset',-radius-4);
+  const stop=$('stop');
+  stop.setAttribute('cx',x);stop.setAttribute('cy',y);stop.setAttribute('r',radius);
+  const r=radius*.43;
+  $('cross').setAttribute('d',`M${x-r} ${y-r}l${2*r} ${2*r} M${x-r} ${y+r}l${2*r} ${-2*r}`);
+  $('preview').classList.toggle('contact',contact);
+  $('message').textContent=contact?'Will touch':('Roll '+(distance*10).toFixed(1)+' cm');
+  $('message').style.color=contact?'var(--red)':'var(--ink)';
+  // Put the readout beside the cue, perpendicular to the shot.
+  const badge=$('strength');
+  const dx=portrait?Math.sin(angle):Math.cos(angle),dy=portrait?-Math.cos(angle):Math.sin(angle);
+  // Prefer the same side through small corrections, even across straight ahead.
+  const side=Math.abs(dx)>=Math.abs(dy)
+    ? Math.sign(dx)*(cy>camera.top*scale?-1:1)
+    : Math.sign(dy)*(cx>innerWidth/2?1:-1);
+  const offset=Math.max(65,scale*1.45);
+  badge.style.left=clamp(cx-side*dy*offset,45,innerWidth-45)+'px';
+  badge.style.top=clamp(cy+side*dx*offset,scale*(camera.top-(portrait?X:Z))+20,scale*(camera.top+(portrait?X:Z))-20)+'px';
 }
 function draw(dt){
   if(state!=='playing') drag=null;
@@ -577,11 +619,11 @@ function draw(dt){
   halo.material.opacity=.7+.25*Math.sin(performance.now()*.004);
   cueStick.visible=aim;
   if(aim){
-    const pull=.42+power*.009;
+    const pull=.4+power*.016;
     cueStick.position.set(white.x-pull*Math.cos(angle),R,white.z-pull*Math.sin(angle));
     cueStick.rotation.y=-angle;
     guide();
-  } else for(const dot of dots)dot.visible=false;
+  }
   flashAge+=dt*2.8;flash.visible=flashAge<1;
   flash.material.opacity=1-flashAge;flash.scale.setScalar(.65+flashAge);
 }
@@ -628,20 +670,22 @@ function hud(){
   $('action').hidden=rolling||(!aim&&tries<3&&low===null);
   $('retry').className=$('action').hidden?'primary':'secondary';
   $('action').textContent=aim?'Shoot':last?'Finish':'Next hole';
-  $('powerBox').hidden=!aim;
-  $('hint').textContent=aim?(portrait?'Drag to aim. Pull farther for power. Release to shoot.':'Drag to shoot   ·   ← → aim   ·   ↑ ↓ power   ·   Shift for precision   ·   Space to shoot')
+  lastPreview=null;
+  $('preview').hidden=$('powerBox').hidden=!aim;
+  $('hint').textContent=aim?(portrait?'Drag farther for power. Release to shoot. Red X = foul.':'Ring = stop   ·   Red X = foul   ·   Drag to shoot   ·   ← → aim   ·   ↑ ↓ power   ·   Shift for precision')
     :rolling?'':low===null?(tries===3?'Three fouls. This hole costs 2,000 mm.':'Try again. Stop just short of the numbered ball.')
     : 'Keeping '+mm(low)+(tries<3?' · Retry to get closer without losing your best.':' · No tries left.');
   powerDisplay();
 }
 function powerDisplay(){
   $('power').value=power;
-  $('powerText').textContent=power.toFixed(1)+'%';
+  $('power').style.setProperty('--fill',(power-1)*100/99+'%');
+  $('strength').style.setProperty('--power',power+'%');
+  $('strength').textContent=$('powerText').textContent=power.toFixed(1)+'%';
 }
 function shoot(){
   if(state!=='playing'||phase!=='aim')return;
-  const speed=power*.01*MAX_SPEED;
-  white.vx=speed*Math.cos(angle);white.vz=speed*Math.sin(angle);
+  strike(white,angle,power);
   phase='roll';tries++;drag=null;hud();
   noise(.055,.28,3400);sound(420,.07,'sine',160);
 }

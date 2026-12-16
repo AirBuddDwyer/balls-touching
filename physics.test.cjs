@@ -4,7 +4,7 @@ const {readFileSync}=require('node:fs');
 const {runInNewContext}=require('node:vm');
 const html=readFileSync(__dirname+'/index.html','utf8');
 const code=html.slice(html.indexOf('// Table coordinates'),html.indexOf('const T=THREE'));
-const {MAX_SPEED,holes,ball,gap,advance,X,Z,R,RANGE}=runInNewContext(code+';({MAX_SPEED,holes,ball,gap,advance,X,Z,R,RANGE})');
+const {MAX_SPEED,holes,ball,gap,advance,predict,X,Z,R,RANGE}=runInNewContext(code+';({MAX_SPEED,holes,ball,gap,advance,predict,X,Z,R,RANGE})');
 const noop=()=>{};
 function shoot(h,angle,power,step=1/120) {
   const [name,start,end,posts]=h,b=ball(start),t=ball(end);
@@ -35,4 +35,17 @@ holes.forEach((hole,i)=>{
   const [foul,gap,rails]=shoot(hole,angle*Math.PI/180,power/100);
   assert(!foul && gap>0 && gap<.03 && rails>0,hole[0]);
 });
-console.log('Passed contact, near miss, restitution, stopping distance and six bank shots.');
+// Preview must not move either ball or diverge from fixed-step play.
+for(const [i,h] of holes.entries()){
+  const a=ball(h[1]),b=ball(h[2]),original=JSON.stringify([a,b]);
+  for(const [deg,p] of [routes[i],[0,1],[0,49],[0,52],[0,100],[37,99],[-90,92]]){
+    const angle=deg*Math.PI/180;
+    const preview=predict(a,b,h[3],angle,p);
+    const [hit,,,stop]=shoot(h,angle,p/100);
+    const [x,z]=preview.points.at(-1);
+    assert.equal(preview.contact,hit);
+    assert(Math.hypot(x-stop.x,z-stop.z)<1e-7);
+    assert.equal(JSON.stringify([a,b]),original);
+  }
+}
+console.log('Passed preview, contact, near miss, restitution, stopping distance and six bank shots.');
